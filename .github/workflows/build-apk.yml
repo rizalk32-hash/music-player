@@ -33,6 +33,17 @@ jobs:
           cp "$SRC/pubspec.yaml" "$SRC/analysis_options.yaml" /tmp/music_player/
           cp "$SRC/android/app/src/main/AndroidManifest.xml" /tmp/music_player/android/app/src/main/AndroidManifest.xml
           cp "$SRC/android/app/src/main/kotlin/com/example/music_player/MainActivity.kt" /tmp/music_player/android/app/src/main/kotlin/com/example/music_player/MainActivity.kt
+          # Ikon aplikasi Noctune (legacy + adaptive), tanpa menimpa values/styles.xml template
+          RES_SRC="$SRC/android/app/src/main/res"
+          RES_DST="/tmp/music_player/android/app/src/main/res"
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$RES_DST/mipmap-$d"
+            cp "$RES_SRC/mipmap-$d/ic_launcher.png" "$RES_SRC/mipmap-$d/ic_launcher_round.png" "$RES_DST/mipmap-$d/"
+          done
+          mkdir -p "$RES_DST/mipmap-anydpi-v26" "$RES_DST/drawable" "$RES_DST/values"
+          cp "$RES_SRC/mipmap-anydpi-v26/ic_launcher.xml" "$RES_SRC/mipmap-anydpi-v26/ic_launcher_round.xml" "$RES_DST/mipmap-anydpi-v26/"
+          cp "$RES_SRC/drawable/ic_launcher_foreground.png" "$RES_DST/drawable/"
+          cp "$RES_SRC/values/ic_launcher_background.xml" "$RES_DST/values/"
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' /tmp/music_player/android/app/build.gradle.kts
 
       - name: Analyze
