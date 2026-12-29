@@ -1,0 +1,72 @@
+name: Build APK Sonara v8
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Ekstrak source Sonara
+        run: |
+          ZIP=$(ls sonara_kotlin_v8*.zip | head -n 1)
+          echo "Memakai $ZIP"
+          mkdir -p sonara_src
+          unzip -o "$ZIP" -d sonara_src
+          ls sonara_src
+
+      - name: Siapkan JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Siapkan Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Output gradle ditangkap; baris error Kotlin (e: ...) dan penyebab
+      # kegagalan Gradle (FAILURE/Could not resolve/dll) dipancarkan sebagai
+      # ::error:: annotation agar terdiagnosis tanpa membuka log penuh.
+      - name: Unit test
+        working-directory: sonara_src
+        run: |
+          set +e
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee /tmp/gradle-test.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            grep -E "^e: |^FAILURE:|Could not resolve|Could not find|error:" /tmp/gradle-test.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            tail -n 30 /tmp/gradle-test.log | while IFS= read -r line; do
+              echo "::error::TAIL: ${line//%/%25}"
+            done
+          fi
+          exit $STATUS
+
+      - name: Build APK debug (installable)
+        working-directory: sonara_src
+        run: |
+          set +e
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-build.log
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            grep -E "^e: |^FAILURE:|Could not resolve|Could not find|error:" /tmp/gradle-build.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            tail -n 30 /tmp/gradle-build.log | while IFS= read -r line; do
+              echo "::error::TAIL: ${line//%/%25}"
+            done
+          fi
+          exit $STATUS
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonara-apk
+          path: sonara_src/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
